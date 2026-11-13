@@ -1,0 +1,17 @@
+{
+  "name": "plem",
+  "private": true,
+  "description": "Племенная программа: общий сервер (Node.js), web (React) и мобильное приложение (React Native)",
+  "workspaces": [
+    "packages/shared",
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "dev:server": "npm run dev -w server",
+    "dev:web": "npm run dev -w web",
+    "build": "npm run build -w web && npm run typecheck -w server",
+    "typecheck": "npm run typecheck -w packages/shared && npm run typecheck -w server && npm run typecheck -w web",
+    "test": "npm run test -w packages/shared && npm run test -w server"
+  }
+}

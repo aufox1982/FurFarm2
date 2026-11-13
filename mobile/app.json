@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "Племенная программа",
+    "slug": "plem-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": { "package": "kz.cbcgroup.plem", "permissions": ["CAMERA"] },
+    "ios": { "bundleIdentifier": "kz.cbcgroup.plem", "infoPlist": { "NSCameraUsageDescription": "Камера нужна для сканирования QR-кодов трафареток" } },
+    "plugins": [["expo-camera", { "cameraPermission": "Камера нужна для сканирования QR-кодов трафареток" }], "expo-secure-store"]
+  }
+}

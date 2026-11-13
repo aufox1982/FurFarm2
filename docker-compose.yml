@@ -1,0 +1,22 @@
+# Запуск: docker compose up --build  →  web: http://localhost:8080, API: http://localhost:4000/api
+# farm_data подключается к существующему MS SQL — задайте параметры в server/.env (FARM_DB=mssql ...)
+services:
+  db:
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: plem, POSTGRES_PASSWORD: plem, POSTGRES_DB: plem_app }
+    volumes: [ "pgdata:/var/lib/postgresql/data", "./server/src/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro" ]
+  server:
+    build: { context: ., dockerfile: server/Dockerfile }
+    env_file: [ server/.env ]
+    environment:
+      APP_DB: postgres
+      DATABASE_URL: postgres://plem:plem@db:5432/plem_app
+      CORS_ORIGINS: http://localhost:8080
+    ports: [ "4000:4000" ]
+    depends_on: [ db ]
+  web:
+    build: { context: ., dockerfile: web/Dockerfile }
+    ports: [ "8080:80" ]
+    depends_on: [ server ]
+volumes:
+  pgdata:

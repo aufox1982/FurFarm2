@@ -9,7 +9,9 @@
     "typecheck": "tsc --noEmit",
     "test": "tsx --test src/*.test.ts",
     "db:migrate": "tsx src/db/migrate.ts",
-    "user:create-admin": "tsx src/db/createAdmin.ts"
+    "user:create-admin": "tsx src/db/createAdmin.ts",
+    "db:check-farm": "tsx src/db/checkFarm.ts",
+    "start:prod": "tsx src/db/migrate.ts && tsx src/index.ts"
   },
   "dependencies": {
     "@plem/shared": "*",

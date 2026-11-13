@@ -1,22 +1,41 @@
-# Запуск: docker compose up --build  →  web: http://localhost:8080, API: http://localhost:4000/api
-# farm_data подключается к существующему MS SQL — задайте параметры в server/.env (FARM_DB=mssql ...)
+# Племенная программа — запуск в Docker.
+#   1) server/.env  — подключение к farm_data (MS SQL) и секреты (образец: server/.env.example)
+#   2) .env (рядом с этим файлом) — порт web и пароль PostgreSQL (образец: .env.example)
+#   3) docker compose up -d --build
+# Web и API: http://<сервер>:${WEB_PORT}  (мобильное приложение — тот же адрес)
+name: plem
 services:
   db:
     image: postgres:16-alpine
-    environment: { POSTGRES_USER: plem, POSTGRES_PASSWORD: plem, POSTGRES_DB: plem_app }
-    volumes: [ "pgdata:/var/lib/postgresql/data", "./server/src/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro" ]
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: plem
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-plem}
+      POSTGRES_DB: plem_app
+    volumes: [ "pgdata:/var/lib/postgresql/data" ]
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U plem -d plem_app" ]
+      interval: 10s
+      retries: 10
+
   server:
     build: { context: ., dockerfile: server/Dockerfile }
+    restart: unless-stopped
     env_file: [ server/.env ]
     environment:
       APP_DB: postgres
-      DATABASE_URL: postgres://plem:plem@db:5432/plem_app
-      CORS_ORIGINS: http://localhost:8080
-    ports: [ "4000:4000" ]
-    depends_on: [ db ]
+      DATABASE_URL: postgres://plem:${POSTGRES_PASSWORD:-plem}@db:5432/plem_app
+      FARM_DB: ${FARM_DB:-mssql}
+    # host.docker.internal — адрес машины, на которой работает Docker
+    extra_hosts: [ "host.docker.internal:host-gateway" ]
+    depends_on:
+      db: { condition: service_healthy }
+
   web:
     build: { context: ., dockerfile: web/Dockerfile }
-    ports: [ "8080:80" ]
+    restart: unless-stopped
+    ports: [ "${WEB_PORT:-8080}:80" ]
     depends_on: [ server ]
+
 volumes:
   pgdata:

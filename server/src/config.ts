@@ -9,6 +9,8 @@ export const config = {
   farmDb: (env.FARM_DB || 'demo') as 'demo' | 'mssql',
   mssql: {
     server: env.MSSQL_SERVER || 'localhost',
+    /** именованный экземпляр (например MSSQLSERVER01) — через службу SQL Server Browser, UDP 1434 */
+    instance: env.MSSQL_INSTANCE || '',
     port: Number(env.MSSQL_PORT || 1433),
     database: env.MSSQL_DATABASE || 'farm_data',
     user: env.MSSQL_USER || '',

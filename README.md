@@ -63,7 +63,11 @@ EXPO_PUBLIC_API_URL=http://<IP-компьютера>:4000 npx expo start   # о�
 3. `npm run user:create-admin -w server -- admin <пароль>` — первый администратор.
 4. `npm run start -w server`.
 
-Или всё в Docker: `docker compose up --build` (PostgreSQL + сервер + web на nginx, http://localhost:8080).
+Или всё в Docker: `docker compose up -d --build` (PostgreSQL + сервер + web на nginx, http://localhost:8080).
+
+**Windows Server рядом с SQL Server MASTERSAVVATEVO\MSSQLSERVER01** — пошаговая инструкция: [DEPLOY_WINDOWS.md](DEPLOY_WINDOWS.md), скрипты — в папке `deploy/`.
+
+Проверка структуры farm_data до запуска: `npm run db:check-farm -w server`.
 
 ### Сверить с базой farm_data перед запуском
 

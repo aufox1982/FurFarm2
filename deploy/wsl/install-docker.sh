@@ -12,13 +12,20 @@ fi
 
 apt-get update
 apt-get install -y ca-certificates curl gnupg netcat-openbsd
-install -m 0755 -d /etc/apt/keyrings
-curl -fsSL https://download.docker.com/linux/ubuntu/gpg | gpg --dearmor --yes -o /etc/apt/keyrings/docker.gpg
-chmod a+r /etc/apt/keyrings/docker.gpg
 . /etc/os-release
-echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu ${VERSION_CODENAME} stable" > /etc/apt/sources.list.d/docker.list
-apt-get update
-apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+if curl -fsI "https://download.docker.com/linux/ubuntu/dists/${VERSION_CODENAME}/Release" >/dev/null; then
+  # официальный репозиторий Docker
+  install -m 0755 -d /etc/apt/keyrings
+  curl -fsSL https://download.docker.com/linux/ubuntu/gpg | gpg --dearmor --yes -o /etc/apt/keyrings/docker.gpg
+  chmod a+r /etc/apt/keyrings/docker.gpg
+  echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu ${VERSION_CODENAME} stable" > /etc/apt/sources.list.d/docker.list
+  apt-get update
+  apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+else
+  # для новой версии Ubuntu репозитория Docker ещё нет — ставим пакеты из репозитория Ubuntu
+  echo "Репозиторий Docker для ${VERSION_CODENAME} не найден, устанавливаю docker.io из Ubuntu"
+  apt-get install -y docker.io docker-compose-v2 docker-buildx
+fi
 systemctl enable docker 2>/dev/null || true
 service docker start || true
 if [ -n "${SUDO_USER:-}" ]; then usermod -aG docker "$SUDO_USER"; fi

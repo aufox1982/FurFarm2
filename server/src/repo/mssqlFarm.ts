@@ -1,26 +1,51 @@
 /**
  * Работа с реальной базой farm_data (MS SQL).
  *
- * Имена таблиц и колонок взяты из ТЗ и книги fox 1.xlsm. Места, где структура базы
- * не была известна, собраны в объекте MAP — сверьте их с базой перед запуском:
- *   - FarmYears: ключ записи (ID самки + колонка года `Year`);
- *   - признак половозрастной группы (по умолчанию: молодняк = год рождения >= текущего);
- *   - кодировка пола в SexOfBeast.
+ * Сверено с базой (02.12.2026):
+ *   - SexOfBeast — числовой код пола и группы, расшифровка в FARM_SEX_CODES (.env);
+ *     коды, которых нет в расшифровке (архив, выбывшие), в приложении не показываются;
+ *   - Birthday — текст «ДД.ММ» без года; год рождения берётся из цифр ID (FARM_BIRTHYEAR_ID_DIGITS);
+ *   - FarmYears: запись года — ID самки + колонка Year.
  */
 import sql from 'mssql';
-import type { Animal, Appraisal, Species, Status, YearRecord } from '@plem/shared';
+import type { Animal, Appraisal, Group, Sex, Species, Status, YearRecord } from '@plem/shared';
 import type { FarmRepo } from './types';
+
+/** «2:female,1:male,4:young-female,3:young-male» → код → пол и группа */
+function parseSexCodes(spec: string) {
+  const m = new Map<string, { sex: Sex; group: Group }>();
+  for (const part of spec.split(',').map((x) => x.trim()).filter(Boolean)) {
+    const [code, kind] = part.split(':').map((x) => x.trim());
+    const g = ({ female: ['F', 'female'], male: ['M', 'male'], 'young-female': ['F', 'young'], 'young-male': ['M', 'young'] } as const)[kind as 'female'];
+    if (g) m.set(code, { sex: g[0], group: g[1] });
+  }
+  return m;
+}
 
 export const MAP = {
   animals: 'dbo.FarmAnimals',
   years: 'dbo.FarmYears',
-  yearColumn: 'Year',
-  /** значения SexOfBeast */
-  female: ['F', 'Ж', 'ж', 'Самка', 'самка'],
-  /** молодняк: зверь текущего года рождения */
-  isYoung: (birthYear: number | null, currentYear: number) => !!birthYear && birthYear >= currentYear,
-  sexValue: { F: 'F', M: 'M' },
+  yearColumn: process.env.FARM_YEAR_COLUMN || 'Year',
+  sexCodes: parseSexCodes(process.env.FARM_SEX_CODES || '2:female,1:male,4:young-female,3:young-male'),
+  /** позиции цифр года рождения в ID (с 1), например «3-4»: 22269062 → 26 → 2026; пусто — не брать из ID */
+  birthYearDigits: process.env.FARM_BIRTHYEAR_ID_DIGITS ?? '3-4',
 };
+export const codeFor = (sex: Sex, group: Group) => [...MAP.sexCodes.entries()].find(([, v]) => v.sex === sex && v.group === group)?.[0];
+const ACTIVE_CODES = () => [...MAP.sexCodes.keys()].map((c) => `'${c.replace(/'/g, '')}'`).join(',');
+
+/** Год рождения: из полной даты в Birthday или из цифр ID */
+export function birthYearOf(id: string, birthday: unknown, currentYear: number): number | null {
+  if (birthday instanceof Date) return birthday.getFullYear();
+  const b = birthday ? String(birthday).trim() : '';
+  const full = b.match(/(\d{4})/) || b.match(/^\d{1,2}[./-]\d{1,2}[./-](\d{2})$/);
+  if (full) { const y = Number(full[1]); return y < 100 ? 2000 + y : y; }
+  const pos = MAP.birthYearDigits.match(/^(\d+)-(\d+)$/);
+  if (pos) {
+    const yy = id.slice(Number(pos[1]) - 1, Number(pos[2]));
+    if (/^\d{2}$/.test(yy)) { const y = 2000 + Number(yy); if (y <= currentYear) return y; }
+  }
+  return null;
+}
 
 const n = (v: unknown) => (v === null || v === undefined || v === '' ? null : Number(v));
 const s = (v: unknown) => (v === null || v === undefined ? '' : String(v));
@@ -34,7 +59,10 @@ export class MssqlFarmRepo implements FarmRepo {
   }
   private async q(text: string, params: Record<string, unknown> = {}) {
     const req = (await this.pool).request();
-    for (const [k, v] of Object.entries(params)) req.input(k, v as never);
+    for (const [k, v] of Object.entries(params)) {
+      // ID — varchar: передаём тем же типом, чтобы работал индекс
+      if (k === 'id' && typeof v === 'string') req.input(k, sql.VarChar(50), v); else req.input(k, v as never);
+    }
     return req.query(text);
   }
 
@@ -43,16 +71,18 @@ export class MssqlFarmRepo implements FarmRepo {
     return `MS SQL farm_data: ${r.recordset[0].c} записей в ${MAP.animals}`;
   }
 
-  private toAnimal(r: Record<string, unknown>): Animal {
-    const birth = r.Birthday ? new Date(r.Birthday as string).getFullYear() : null;
-    const sex = MAP.female.includes(s(r.SexOfBeast)) ? 'F' : 'M';
+  private toAnimal(r: Record<string, unknown>): Animal | null {
+    const kind = MAP.sexCodes.get(s(r.SexOfBeast).trim());
+    if (!kind) return null; // архив, выбывшие или неизвестный код
+    const birth = birthYearOf(s(r.ID), r.Birthday, this.currentYear);
+    const sex = kind.sex;
     const appraisal: Appraisal = {
       weight: n(r.AppraisalSizeWeight), length: n(r.AppraisalSizeLength), cls: n(r.AppraisalClass), quality: n(r.AppraisalQuality),
       colorMain: s(r.AppraisalColorMain), tone: s(r.AppaisalColorTone), hue: s(r.AppraisalColor),
       extra1: s(r.AppraisalExtra1), extra2: s(r.AppraisalExtra2), extra3: s(r.AppraisalExtra3), extra4: s(r.AppraisalExtra4), extra5: s(r.AppraisalExtra5),
     };
     const a: Animal = {
-      id: s(r.ID), species: s(r.TypeOfBeast) as Species, sex, group: MAP.isYoung(birth, this.currentYear) ? 'young' : sex === 'F' ? 'female' : 'male',
+      id: s(r.ID), species: s(r.TypeOfBeast) as Species, sex, group: kind.group,
       brigade: n(r.Brigade), shed: s(r.NumberShed), cage: s(r.NumberCage), chip: s(r.NumberChip), color: s(r.Color), origin: s(r.Origin),
       birthYear: birth, appraisal, mumId: s(r.PedigreeMumNumber) || null, dadId: s(r.PedigreeDad1Number) || null,
       status: s(r.TribalStatusReproductionShort) as Status | '', usage: s(r.Usage), preUsage: s(r.PreUsage), notesCode: s(r.NotesCode),
@@ -76,11 +106,22 @@ export class MssqlFarmRepo implements FarmRepo {
   }
   async getAnimal(id: string) {
     const r = await this.q(this.selectAnimals('a.ID = @id'), { id, cy: this.currentYear });
-    return r.recordset[0] ? this.toAnimal(r.recordset[0]) : null;
+    // по одному ID могут быть архивные строки — берём действующую
+    return r.recordset.map((x) => this.toAnimal(x)).find((a): a is Animal => !!a) || null;
+  }
+  async countByGroup(species: Species) {
+    const r = await this.q(`SELECT SexOfBeast AS code, COUNT(*) AS c FROM ${MAP.animals} WHERE TypeOfBeast = @sp AND SexOfBeast IN (${ACTIVE_CODES()}) GROUP BY SexOfBeast`, { sp: species });
+    const out: Record<Group, number> = { female: 0, male: 0, young: 0 };
+    for (const x of r.recordset) { const k = MAP.sexCodes.get(String(x.code).trim()); if (k) out[k.group] += Number(x.c); }
+    return out;
   }
   async listAnimals(species: Species, opts: { group?: Animal['group']; brigade?: number; ids?: string[] } = {}) {
-    const r = await this.q(this.selectAnimals('a.TypeOfBeast = @sp' + (opts.brigade ? ' AND a.Brigade = @br' : '')), { sp: species, br: opts.brigade, cy: this.currentYear });
-    return r.recordset.map((x) => this.toAnimal(x)).filter((a) => (!opts.group || a.group === opts.group) && (!opts.ids || opts.ids.includes(a.id)));
+    const codes = opts.group
+      ? [...MAP.sexCodes.entries()].filter(([, v]) => v.group === opts.group).map(([c]) => `'${c.replace(/'/g, '')}'`).join(',')
+      : ACTIVE_CODES();
+    const where = `a.TypeOfBeast = @sp AND a.SexOfBeast IN (${codes || "''"})` + (opts.brigade ? ' AND a.Brigade = @br' : '');
+    const r = await this.q(this.selectAnimals(where), { sp: species, br: opts.brigade, cy: this.currentYear });
+    return r.recordset.map((x) => this.toAnimal(x)).filter((a): a is Animal => !!a && (!opts.ids || opts.ids.includes(a.id)));
   }
   async updateLocation(id: string, shed: string, cage: string) {
     await this.q(`UPDATE ${MAP.animals} SET NumberShed = @shed, NumberCage = @cage WHERE ID = @id`, { id, shed, cage });

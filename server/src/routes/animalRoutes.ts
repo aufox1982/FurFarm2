@@ -15,7 +15,7 @@ export function animalRoutes(farm: FarmRepo, currentYear: number) {
   /** Зверь доступен, только если его вид совпадает с видом пользователя */
   async function load(req: AuthedRequest, id: string) {
     const a = await farm.getAnimal(id);
-    if (!a) throw new HttpError(404, `Животное с ID ${id} не найдено`);
+    if (!a) throw new HttpError(404, `Животное с ID ${id} не найдено среди действующих (возможно, в архиве)`);
     if (a.species !== req.species) throw new HttpError(403, 'Доступ к данному виду животного запрещён');
     return a;
   }
@@ -25,8 +25,14 @@ export function animalRoutes(farm: FarmRepo, currentYear: number) {
     const a = req as AuthedRequest;
     const group = req.query.group as 'female' | 'male' | 'young' | undefined;
     const brigade = req.query.brigade ? Number(req.query.brigade) : undefined;
-    res.json(await farm.listAnimals(a.species!, { group, brigade }));
+    const limit = Math.min(Number(req.query.limit) || 1000, 20000);
+    const list = await farm.listAnimals(a.species!, { group, brigade });
+    res.setHeader('X-Total-Count', String(list.length));
+    res.json(list.slice(0, limit));
   }));
+
+  /** Количество действующих зверей по группам — для начальной страницы */
+  r.get('/summary', h(async (req, res) => { res.json(await farm.countByGroup((req as AuthedRequest).species!)); }));
 
   r.get('/:id', h(async (req, res) => {
     const a = await load(req as AuthedRequest, req.params.id);

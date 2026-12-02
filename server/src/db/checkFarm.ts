@@ -6,7 +6,7 @@
 import sql from 'mssql';
 import { config } from '../config';
 import { mssqlConfig } from '../repo';
-import { MAP } from '../repo/mssqlFarm';
+import { MAP, birthYearOf } from '../repo/mssqlFarm';
 
 const EXPECTED = {
   [MAP.animals]: ['ID', 'TypeOfBeast', 'SexOfBeast', 'Brigade', 'NumberShed', 'NumberCage', 'NumberChip', 'Color', 'Origin', 'Birthday',
@@ -46,8 +46,12 @@ try {
   console.log('Значения (проверьте, что совпадают с ожиданиями приложения):');
   await stat('TypeOfBeast', `SELECT TOP 10 TypeOfBeast AS v, COUNT(*) AS c FROM ${MAP.animals} GROUP BY TypeOfBeast ORDER BY c DESC`);
   await stat('SexOfBeast', `SELECT TOP 10 SexOfBeast AS v, COUNT(*) AS c FROM ${MAP.animals} GROUP BY SexOfBeast ORDER BY c DESC`);
-  await stat('Год рождения', `SELECT TOP 12 YEAR(Birthday) AS v, COUNT(*) AS c FROM ${MAP.animals} GROUP BY YEAR(Birthday) ORDER BY v DESC`);
-  console.log(`  Ожидается: TypeOfBeast — «Лисица», «Норка», «Соболь»; самка в SexOfBeast — одно из: ${MAP.female.join(', ')}`);
+  console.log(`  Расшифровка SexOfBeast (FARM_SEX_CODES): ${[...MAP.sexCodes.entries()].map(([c, v]) => `${c}=${v.group === 'young' ? 'молодняк ' : ''}${v.sex === 'F' ? '♀' : '♂'}`).join(', ')}; остальные коды — архив, не показываются`);
+  const sample = await pool.request().query(`SELECT TOP 2000 ID, Birthday FROM ${MAP.animals} WHERE SexOfBeast IN (${[...MAP.sexCodes.keys()].map((c) => `'${c}'`).join(',')}) ORDER BY NEWID()`);
+  const years = new Map<string, number>();
+  for (const r of sample.recordset) { const y = String(birthYearOf(String(r.ID), r.Birthday, config.currentYear) ?? 'не определён'); years.set(y, (years.get(y) || 0) + 1); }
+  console.log(`  Год рождения (выборка 2000 действующих зверей): ${[...years.entries()].sort().map(([y, c]) => `${y} (${c})`).join(', ')}`);
+  console.log(`  Год берётся из цифр ID ${MAP.birthYearDigits || '—'} (FARM_BIRTHYEAR_ID_DIGITS), если в Birthday нет года`);
   await pool.close();
 } catch (e) {
   problems++;

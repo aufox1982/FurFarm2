@@ -7,6 +7,7 @@ export interface FarmRepo {
   readonly kind: string;
   ping(): Promise<string>;
   getAnimal(id: string): Promise<Animal | null>;
+  countByGroup(species: Species): Promise<Record<Group, number>>;
   listAnimals(species: Species, opts?: { group?: Group; brigade?: number; ids?: string[] }): Promise<Animal[]>;
   updateLocation(id: string, shed: string, cage: string): Promise<void>;
   updateAppraisal(id: string, appraisal: Appraisal): Promise<void>;

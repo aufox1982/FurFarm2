@@ -66,6 +66,11 @@ export class DemoFarmRepo implements FarmRepo {
   private clone<T>(x: T): T { return JSON.parse(JSON.stringify(x)); }
   async ping() { return `демо-данные: ${this.animals.size} зверей, ${this.years.length} годовых записей`; }
   async getAnimal(id: string) { const a = this.animals.get(id); return a ? this.clone(a) : null; }
+  async countByGroup(species: Species) {
+    const c = { female: 0, male: 0, young: 0 };
+    for (const a of this.animals.values()) if (a.species === species) c[a.group]++;
+    return c;
+  }
   async listAnimals(species: Species, opts: { group?: Animal['group']; brigade?: number; ids?: string[] } = {}) {
     return [...this.animals.values()].filter((a) => a.species === species && (!opts.group || a.group === opts.group)
       && (!opts.brigade || a.brigade === opts.brigade) && (!opts.ids || opts.ids.includes(a.id))).map((a) => this.clone(a));

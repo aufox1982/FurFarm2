@@ -47,7 +47,7 @@ export function Home() {
   const [counts, setCounts] = useState<Record<string, number> | null>(null);
   useEffect(() => {
     if (!s.can('arm')) return;
-    get<Animal[]>('/animals').then((l) => setCounts({ female: l.filter((a) => a.group === 'female').length, male: l.filter((a) => a.group === 'male').length, young: l.filter((a) => a.group === 'young').length })).catch(() => setCounts(null));
+    get<Record<string, number>>('/animals/summary').then(setCounts).catch(() => setCounts(null));
   }, [s.species]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="mf">

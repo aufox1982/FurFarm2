@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { whelpCode, type Animal, type AnimalCard, type Appraisal, type Covering, type Whelping } from '@plem/shared';
+import { APP_VERSION, whelpCode, type Animal, type AnimalCard, type Appraisal, type Covering, type Whelping } from '@plem/shared';
 import { get, patch, post, put } from '../api';
 import { useSession } from '../session';
 import { ScanModal } from '../ScanModal';
@@ -43,7 +43,7 @@ export function HomeScreen({ navigation }: P<'Home'>) {
       <Btn title="Сканировать QR" onPress={() => setScan(true)} />
       <Btn primary title="Далее" busy={busy} onPress={() => open(id)} />
       <ErrorBox error={error} />
-      <Hint>Вид зверя: {s.species}. {s.user?.fullName} · {s.user?.role}</Hint>
+      <Hint>Вид зверя: {s.species}. {s.user?.fullName} · {s.user?.role} · v{APP_VERSION}</Hint>
       <View style={{ height: 12 }} />
       <Btn title="Сменить пароль" onPress={() => navigation.navigate('Password')} />
       <Btn title="Выход" onPress={s.signOut} />

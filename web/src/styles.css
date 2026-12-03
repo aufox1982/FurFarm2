@@ -22,6 +22,8 @@ button, input, select { font: inherit; color: inherit; }
 .logo { width: 24px; height: 24px; border-radius: 50%; background: var(--def); display: grid; place-items: center; font-weight: bold; font-size: 10px; flex: none; }
 .tc-head .ttl { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tc-head .sp { flex: 1; }
+.ver { font-size: 11.5px; color: var(--muted); border: 1px solid var(--line-2); border-radius: 9px; padding: 1px 7px; white-space: nowrap; cursor: default; font-variant-numeric: tabular-nums; }
+.ver.warn { color: var(--bad); border-color: var(--bad); }
 .tc-head select { height: 24px; border: 1px solid var(--line-2); background: var(--win); }
 .ib { border: 0; background: none; cursor: pointer; padding: 4px 7px; border-radius: 3px; color: var(--title); white-space: nowrap; }
 .ib:hover { background: var(--chrome-2); }

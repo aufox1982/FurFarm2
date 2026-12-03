@@ -2,6 +2,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import cors from 'cors';
 import helmet from 'helmet';
 import { ZodError } from 'zod';
+import { APP_VERSION } from '@plem/shared';
 import { config } from './config';
 import { HttpError, authenticate, requireSpecies, requireSubsystem } from './auth';
 import type { AppRepo, FarmRepo } from './repo';
@@ -13,11 +14,12 @@ import { adminRoutes } from './routes/adminRoutes';
 export function createApp(farm: FarmRepo, app: AppRepo, opts: { currentYear?: number } = {}) {
   const year = opts.currentYear ?? config.currentYear;
   const server = express();
+  const startedAt = new Date().toISOString();
   server.use(helmet());
   server.use(cors({ origin: config.corsOrigins }));
   server.use(express.json({ limit: '1mb' }));
 
-  server.get('/api/health', (_req, res) => { res.json({ ok: true, farmDb: farm.kind, appDb: app.kind, year }); });
+  server.get('/api/health', (_req, res) => { res.json({ ok: true, version: APP_VERSION, startedAt, farmDb: farm.kind, appDb: app.kind, year }); });
   server.use('/api/auth', authRoutes(app));
 
   const auth = authenticate(app);

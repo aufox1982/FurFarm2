@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
-import { SPECIES, type LoginResponse, type Species } from '@plem/shared';
+import { APP_VERSION, SPECIES, type LoginResponse, type Species } from '@plem/shared';
 import { get, getBaseUrl, post, setBaseUrl } from '../api';
 import { useSession } from '../session';
 import { Btn, C, ErrorBox, Field, Group, Hint, Input, Screen } from '../ui';
@@ -26,7 +26,7 @@ export function LoginScreen() {
   };
   return (
     <Screen>
-      <Text style={{ fontSize: 22, marginTop: 12 }}>Племенная программа</Text>
+      <Text style={{ fontSize: 22, marginTop: 12 }}>Племенная программа <Text style={{ fontSize: 13, color: C.muted }}>v{APP_VERSION}</Text></Text>
       <Field label="Пользователь">
         <View style={{ gap: 6 }}>
           {logins.map((l) => (

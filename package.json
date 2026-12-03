@@ -13,5 +13,6 @@
     "build": "npm run build -w web && npm run typecheck -w server",
     "typecheck": "npm run typecheck -w packages/shared && npm run typecheck -w server && npm run typecheck -w web",
     "test": "npm run test -w packages/shared && npm run test -w server"
-  }
+  },
+  "version": "1.1.0"
 }

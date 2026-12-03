@@ -1,6 +1,7 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { SPECIES, type Species, type Subsystem } from '@plem/shared';
+import { APP_VERSION, SPECIES, type Species, type Subsystem } from '@plem/shared';
+import { get } from '../api';
 import { useSession } from '../session';
 import { OpenFormsBar } from './OpenForms';
 
@@ -11,6 +12,17 @@ export const ICONS: Record<string, ReactNode> = {
   breed: <svg className="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="12" cy="5" r="2.5" /><circle cx="6" cy="18" r="2.5" /><circle cx="18" cy="18" r="2.5" /><path d="M12 7.5v4M12 11.5l-5 4.5M12 11.5l5 4.5" /></svg>,
   admin: <svg className="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="12" cy="12" r="3" /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" /></svg>,
 };
+
+const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString('ru', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
+
+/** Версия сборки: web-клиент и сервер; при расхождении — предупреждение (не обновлён один из контейнеров) */
+export function VersionBadge() {
+  const [srv, setSrv] = useState<{ version?: string; startedAt?: string } | null>(null);
+  useEffect(() => { get<{ version: string; startedAt: string }>('/health').then(setSrv).catch(() => setSrv(null)); }, []);
+  const mismatch = !!srv?.version && srv.version !== APP_VERSION;
+  const title = `Web-клиент: v${APP_VERSION}, сборка ${fmt(__BUILD_TIME__)}\nСервер: ${srv?.version ? `v${srv.version}, запущен ${fmt(srv.startedAt)}` : 'нет связи'}`;
+  return <span className={'ver' + (mismatch ? ' warn' : '')} title={title}>v{APP_VERSION}{mismatch && ` · сервер v${srv!.version}`}</span>;
+}
 
 /** Панели функций разделов */
 export const FUNCTION_PANELS: Record<Subsystem, { title: string; groups: [string, [string, string][]][] }> = {
@@ -47,7 +59,7 @@ export function Shell({ children, showSql }: { children: ReactNode; showSql: boo
     <div className={'app' + (showSql ? ' showsql' : '')}>
       <div className="tc-head">
         <button className="ib burger" aria-label="Разделы" onClick={() => setMenu(!menu)}>☰</button>
-        <span className="logo">ПП</span><span className="ttl">Племенная программа</span><span className="sp" />
+        <span className="logo">ПП</span><span className="ttl">Племенная программа</span><VersionBadge /><span className="sp" />
         {s.isAdmin
           ? <select aria-label="Вид зверя" value={s.species || ''} onChange={async (e) => { await s.chooseSpecies(e.target.value as Species); s.toast('Вид зверя: ' + e.target.value); nav('/'); }}>
               {SPECIES.map((x) => <option key={x}>{x}</option>)}

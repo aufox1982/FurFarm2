@@ -3,6 +3,7 @@ import { SPECIES, type LoginResponse, type Species } from '@plem/shared';
 import { get, post } from '../api';
 import { useSession } from '../session';
 import { ErrorMsg, Field } from '../components/ui';
+import { VersionBadge } from '../components/Shell';
 
 export function Login() {
   const s = useSession();
@@ -23,7 +24,7 @@ export function Login() {
   return (
     <div className="login-bg">
       <form className="auth" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-        <div className="ah"><span className="logo">ПП</span>Племенная программа</div>
+        <div className="ah"><span className="logo">ПП</span>Племенная программа<VersionBadge /></div>
         <div className="ab">
           <Field label="Пользователь">
             <select className="i" value={login} onChange={(e) => setLogin(e.target.value)}>

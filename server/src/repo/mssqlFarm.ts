@@ -58,12 +58,18 @@ const ymd = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : 
 
 export class MssqlFarmRepo implements FarmRepo {
   readonly kind = 'mssql';
-  private pool: Promise<sql.ConnectionPool>;
-  constructor(cfg: sql.config, private currentYear: number) {
-    this.pool = new sql.ConnectionPool(cfg).connect();
+  private pool: Promise<sql.ConnectionPool> | null = null;
+  constructor(private cfg: sql.config, private currentYear: number) {}
+  /** Подключение при первом запросе; если SQL Server ещё не поднялся (после перезагрузки) — повтор при следующем запросе */
+  private connect() {
+    if (!this.pool) {
+      this.pool = new sql.ConnectionPool(this.cfg).connect();
+      this.pool.catch(() => { this.pool = null; });
+    }
+    return this.pool;
   }
   private async q(text: string, params: Record<string, unknown> = {}) {
-    const req = (await this.pool).request();
+    const req = (await this.connect()).request();
     for (const [k, v] of Object.entries(params)) {
       // ID — varchar: передаём тем же типом, чтобы работал индекс
       if (k === 'id' && typeof v === 'string') req.input(k, sql.VarChar(50), v); else req.input(k, v as never);

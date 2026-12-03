@@ -187,3 +187,24 @@ C:\plem\deploy\windows\3-start-plem.ps1 -Build
 ## Если Windows Server 2019
 
 WSL2 на Server 2019 недоступен. Создайте в Hyper-V виртуальную машину Ubuntu Server 24.04 (2 vCPU, 4 ГБ), подключите её к внешнему виртуальному коммутатору и выполните шаги 2 (только `install-docker.sh`, без WSL), 3–6. Порт пробрасывать не нужно: приложение будет доступно по адресу ВМ `http://<IP ВМ>:8080`, а в `MSSQL_SERVER` укажите IP Windows-сервера.
+
+### Автозапуск ВМ и приложения после перезагрузки (вариант с Hyper-V ВМ)
+
+Нужны три звена — все три должны быть включены:
+
+1. **ВМ стартует вместе с Windows** (PowerShell на хосте от администратора):
+   ```powershell
+   Set-VM -Name plemweb -AutomaticStartAction Start -AutomaticStartDelay 120 -AutomaticStopAction ShutDown
+   Get-VM plemweb | Select Name, AutomaticStartAction, AutomaticStartDelay, AutomaticStopAction
+   ```
+   Задержка 120 с даёт SQL Server подняться раньше приложения. `ShutDown` — при выключении хоста ВМ корректно завершает работу (нужны «Службы интеграции» → «Завершение работы», в Ubuntu включены по умолчанию).
+2. **Docker стартует вместе с Ubuntu** (в ВМ):
+   ```bash
+   sudo systemctl enable docker containerd
+   systemctl is-enabled docker        # должно быть enabled
+   ```
+3. **Контейнеры поднимаются вместе с Docker** — в `docker-compose.yml` у всех сервисов `restart: unless-stopped`, ничего делать не нужно. Исключение: контейнеры, остановленные вручную (`docker compose stop`/`down`), после перезагрузки не стартуют — запустите `docker compose up -d`.
+
+Если сервер приложения стартовал раньше SQL Server, он не падает: подключение к farm_data устанавливается при первом запросе.
+
+Проверка: перезагрузите хост, через 3–4 минуты откройте `http://192.168.90.163:8080`, в ВМ — `docker compose ps` (все `Up`).

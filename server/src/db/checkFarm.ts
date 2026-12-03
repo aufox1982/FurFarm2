@@ -6,7 +6,7 @@
 import sql from 'mssql';
 import { config } from '../config';
 import { mssqlConfig } from '../repo';
-import { MAP, birthYearOf } from '../repo/mssqlFarm';
+import { MAP, SEX_CODE_NAMES, birthYearOf } from '../repo/mssqlFarm';
 
 const EXPECTED = {
   [MAP.animals]: ['ID', 'TypeOfBeast', 'SexOfBeast', 'Brigade', 'NumberShed', 'NumberCage', 'NumberChip', 'Color', 'Origin', 'Birthday',
@@ -45,8 +45,17 @@ try {
   };
   console.log('Значения (проверьте, что совпадают с ожиданиями приложения):');
   await stat('TypeOfBeast', `SELECT TOP 10 TypeOfBeast AS v, COUNT(*) AS c FROM ${MAP.animals} GROUP BY TypeOfBeast ORDER BY c DESC`);
-  await stat('SexOfBeast', `SELECT TOP 10 SexOfBeast AS v, COUNT(*) AS c FROM ${MAP.animals} GROUP BY SexOfBeast ORDER BY c DESC`);
-  console.log(`  Расшифровка SexOfBeast (FARM_SEX_CODES): ${[...MAP.sexCodes.entries()].map(([c, v]) => `${c}=${v.group === 'young' ? 'молодняк ' : ''}${v.sex === 'F' ? '♀' : '♂'}`).join(', ')}; остальные коды — архив, не показываются`);
+  try {
+    const r = await pool.request().query(`SELECT SexOfBeast AS v, COUNT(*) AS c FROM ${MAP.animals} GROUP BY SexOfBeast ORDER BY SexOfBeast`);
+    console.log('  SexOfBeast:');
+    for (const x of r.recordset) {
+      const code = String(x.v ?? '').trim();
+      const active = MAP.sexCodes.has(code);
+      console.log(`    ${code || 'NULL'} — ${SEX_CODE_NAMES[code] || 'НЕИЗВЕСТНЫЙ КОД'}: ${x.c}${active ? ' (в работе)' : ' (не показывается)'}`);
+      if (!SEX_CODE_NAMES[code]) problems++;
+    }
+  } catch (e) { console.log(`  SexOfBeast: ошибка — ${(e as Error).message}`); }
+  await stat('Действующий молодняк по видам (коды 3, 4)', `SELECT TypeOfBeast AS v, COUNT(*) AS c FROM ${MAP.animals} WHERE SexOfBeast IN ('3','4') GROUP BY TypeOfBeast`);
   const sample = await pool.request().query(`SELECT TOP 2000 ID, Birthday FROM ${MAP.animals} WHERE SexOfBeast IN (${[...MAP.sexCodes.keys()].map((c) => `'${c}'`).join(',')}) ORDER BY NEWID()`);
   const years = new Map<string, number>();
   for (const r of sample.recordset) { const y = String(birthYearOf(String(r.ID), r.Birthday, config.currentYear) ?? 'не определён'); years.set(y, (years.get(y) || 0) + 1); }

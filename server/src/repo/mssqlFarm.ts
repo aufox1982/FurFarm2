@@ -1,9 +1,9 @@
 /**
  * Работа с реальной базой farm_data (MS SQL).
  *
- * Сверено с базой (02.12.2026):
- *   - SexOfBeast — числовой код пола и группы, расшифровка в FARM_SEX_CODES (.env);
- *     коды, которых нет в расшифровке (архив, выбывшие), в приложении не показываются;
+ * Сверено с базой (02–03.12.2026):
+ *   - SexOfBeast — числовой код пола и группы (SEX_CODE_NAMES): 1 самец, 2 самка, 3/4 молодняк ♂/♀ — действующие
+ *     (FARM_SEX_CODES в .env); 6/7 и 5/8 — архив основного стада и молодняка, 0 — ошибки ввода; не показываются;
  *   - Birthday — текст «ДД.ММ» без года; год рождения берётся из цифр ID (FARM_BIRTHYEAR_ID_DIGITS);
  *   - FarmYears: запись года — ID самки + колонка Year.
  */
@@ -29,6 +29,11 @@ export const MAP = {
   sexCodes: parseSexCodes(process.env.FARM_SEX_CODES || '2:female,1:male,4:young-female,3:young-male'),
   /** позиции цифр года рождения в ID (с 1), например «3-4»: 22269062 → 26 → 2026; пусто — не брать из ID */
   birthYearDigits: process.env.FARM_BIRTHYEAR_ID_DIGITS ?? '3-4',
+};
+/** Все коды SexOfBeast в farm_data (подтверждено 03.12.2026). Действующие задаются FARM_SEX_CODES, остальные не показываются */
+export const SEX_CODE_NAMES: Record<string, string> = {
+  '1': 'самец', '2': 'самка', '3': 'самец молодняка', '4': 'самка молодняка',
+  '6': 'самец, архив', '7': 'самка, архив', '5': 'самец молодняка, архив', '8': 'самка молодняка, архив', '0': 'ошибка ввода',
 };
 export const codeFor = (sex: Sex, group: Group) => [...MAP.sexCodes.entries()].find(([, v]) => v.sex === sex && v.group === group)?.[0];
 const ACTIVE_CODES = () => [...MAP.sexCodes.keys()].map((c) => `'${c.replace(/'/g, '')}'`).join(',');

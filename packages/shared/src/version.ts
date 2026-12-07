@@ -2,4 +2,4 @@
  * Версия приложения — одна для сервера, web и мобильного клиента.
  * Повышается при каждом выпуске (см. CHANGELOG.md).
  */
-export const APP_VERSION = '1.2.5';
+export const APP_VERSION = '1.2.6';
